@@ -1,0 +1,39 @@
+name: ChatGPT skill
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow pyyaml
+      - name: Validate skill metadata and reference links
+        run: python3 chatgpt/validate.py
+      - name: Test ChatGPT skill
+        working-directory: chatgpt/pose-doll/scripts
+        run: npm test
+      - name: Check ChatGPT package
+        run: python3 build-zip.py --target chatgpt --check
+      - name: Install isolated rendering dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pose-doll-playwright" playwright
+          npx --prefix "$RUNNER_TEMP/pose-doll-playwright" playwright install --with-deps chromium
+      - name: Render and export without image APIs
+        env:
+          POSE_DOLL_PLAYWRIGHT: ${{ runner.temp }}/pose-doll-playwright
+          POSE_DOLL_OUT: ${{ runner.temp }}/pose-doll-smoke
+        run: |
+          node chatgpt/pose-doll/scripts/render.mjs stand --heads 5 --out "$POSE_DOLL_OUT/character.png"
+          node chatgpt/pose-doll/scripts/render.mjs run --heads 5 --export --out "$POSE_DOLL_OUT/run.png"
+          python3 chatgpt/pose-doll/scripts/chatgpt_request.py --character "$POSE_DOLL_OUT/character.png" --sidecar "$POSE_DOLL_OUT/run.json"
+          python3 chatgpt/pose-doll/scripts/frames.py --character "$POSE_DOLL_OUT/character.png" --frames walk-sword-shield-a,sword-shield-ready,walk-sword-shield-b --views dl,ul --heads 5 --export --name smoke
+          python3 chatgpt/pose-doll/scripts/review_frames.py --images "$POSE_DOLL_OUT/character.png" "$POSE_DOLL_OUT/run.png" --out-dir "$POSE_DOLL_OUT/review"

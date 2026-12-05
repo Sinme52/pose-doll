@@ -1,5 +1,24 @@
 # pose-doll
 
+## ChatGPT / Codex向け
+
+ChatGPT版は [`chatgpt/pose-doll/`](chatgpt/pose-doll/) にあります。Claude版は従来の `pose-doll/` です。
+ChatGPT版は人形の描画後に**ChatGPT / Codexの内蔵画像生成**を使います。標準の手順では外部のgpt-imageスキルやAPIキーは不要です。
+
+- ChatGPTでスキルを作成・インポートできる環境では、`chatgpt/pose-doll/` を渡し、スキルとして登録するよう依頼してください。登録の画面・方法は利用環境に従ってください。
+- Codexのプロジェクト用には `chatgpt/pose-doll/` を `.agents/skills/pose-doll/` にコピーします。
+- 描画にはNode.js 20以上、Playwright、Chromiumが必要です。複数コマとGIFにはPython 3.9以上とPillowが必要です。通常のチャットを含む、すべてのChatGPT環境で実行できるわけではありません。
+- 内蔵画像生成が利用できない場合でも、描画環境があればポーズ参照画像やOpenPose等の書き出しはできます。有料APIには自動で切り替わりません。
+
+```bash
+python3 chatgpt/validate.py
+cd chatgpt/pose-doll/scripts && npm test
+```
+
+リポジトリのルートで `python3 build-zip.py --target chatgpt` を実行すると `pose-doll-chatgpt.zip` を再生成します。
+ZIP内の最上位フォルダーは `pose-doll/` で、スキル、表示用メタデータ、参照資料、スクリプト、three.js、ライセンスを含みます。
+Claude版ZIPは引き続き引数なしで生成します。詳細は各版の `SKILL.md` を参照してください。
+
 [English](README.md) | 日本語
 
 人型キャラクタに狙ったポーズを取らせるための Claude スキルです。

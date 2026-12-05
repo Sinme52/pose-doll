@@ -1,5 +1,26 @@
 # pose-doll
 
+## ChatGPT / Codex variant
+
+The ChatGPT skill is in [`chatgpt/pose-doll/`](chatgpt/pose-doll/); the original Claude skill remains in `pose-doll/`.
+The ChatGPT workflow renders pose references, then uses the **native ChatGPT / Codex image-generation tool**. No external gpt-image skill or API key is required for this workflow.
+
+- In a ChatGPT environment that supports skill creation/import, provide the `chatgpt/pose-doll/` folder and ask to register it, following that environment's supported installation flow.
+- For a Codex project, copy `chatgpt/pose-doll/` to `.agents/skills/pose-doll/`.
+- Rendering requires Node.js 20+, Playwright, and Chromium. Frame sets and GIF previews also require Python 3.9+ and Pillow. These capabilities are not available in every ChatGPT chat environment.
+- If native image generation is unavailable, pose references and ControlNet exports remain usable when rendering is supported. The skill does not automatically switch to a paid API.
+
+From the repository root:
+
+```bash
+python3 chatgpt/validate.py
+npm test --prefix chatgpt/pose-doll/scripts
+python3 build-zip.py --target chatgpt
+python3 build-zip.py --target chatgpt --check
+```
+
+The ChatGPT build produces `pose-doll-chatgpt.zip`, with the self-contained skill under `pose-doll/`, including UI metadata, references, scripts, bundled three.js, and license notices. The default ZIP build still targets the Claude skill. See each variant's `SKILL.md` for its workflow.
+
 English | [日本語](README.ja.md)
 
 A Claude skill for putting a humanoid character into the exact pose you want.
