@@ -4,7 +4,7 @@
   python3 build-zip.py                         # pose-doll.zip (Claude)
   python3 build-zip.py --target chatgpt        # pose-doll-chatgpt.zip
   python3 build-zip.py --target all --check    # verify both committed archives
-  python3 build-zip.py --target chatgpt --stage-dir build/chatgpt
+  python3 build-zip.py --target chatgpt --stage-dir build/chatgpt   # folder only, no archive
 
 The Claude skill and shared runtime live in pose-doll/. ChatGPT metadata lives
 in chatgpt/pose-doll/. Each archive and staged folder contains a full pose-doll/
@@ -128,7 +128,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--target', choices=('claude', 'chatgpt', 'all'), default='claude')
     parser.add_argument('--check', action='store_true', help='verify archive entries without rewriting them')
-    parser.add_argument('--stage-dir', help='also assemble pose-doll/ under this output directory')
+    parser.add_argument('--stage-dir', help='assemble pose-doll/ under this directory instead of writing the archive')
     args = parser.parse_args()
     if args.stage_dir and (args.check or args.target == 'all'):
         parser.error('--stage-dir requires one target and cannot be combined with --check')
@@ -146,6 +146,7 @@ def main():
             else:
                 if args.stage_dir:
                     print(f'assembled {stage_skill(data, args.stage_dir)}')
+                    continue
                 out.write_bytes(data)
                 print(f'wrote {out.name} ({len(entries(data))} files, {len(data) // 1024} KB)')
         if outdated:

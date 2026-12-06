@@ -45,6 +45,7 @@ OpenPoseや深度は対応するControlNet等で使う。ChatGPTの内蔵ツー�
 ## 既存の外部API用CLIを使う場合
 
 `pose2image.py` と `frames.py` の生成機能は互換用に同梱している。内蔵画像生成ツールは呼ばない。
+この配布物は、ほかの環境向けに導入されたgpt-imageスキルを自動では探さない。`GPT_IMAGE_SCRIPT` が未設定なら、生成はエラーで止まる。
 ユーザーがこのAPI経路を明示的に選んだ場合だけ、別途用意した画像生成スクリプトを `GPT_IMAGE_SCRIPT=/absolute/path/gpt_image.py` で指定し、そのスクリプトの仕様とキー管理に従う。
 `frames.py --export` / `--dry-run` と `pose2image.py --dry-run` はAPIを呼ばないが、後者は描画まで行う。
 旧CLIの品質値やモデル名をChatGPT内蔵ツールに渡さない。

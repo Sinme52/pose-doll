@@ -1,5 +1,7 @@
 """Standalone distributions must retain the shared runtime and platform metadata."""
 import importlib.util
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -63,6 +65,31 @@ class Packaging(unittest.TestCase):
                                                 cwd=tmp, capture_output=True, text=True)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertTrue(result.stdout.strip(), f'CLI did not execute: {script}')
+
+    def test_only_the_claude_bundle_looks_for_an_installed_image_skill(self):
+        code = 'import pose2image, json; print(json.dumps(pose2image.skill_script_candidates()))'
+        for target, expected in (('claude', 1), ('chatgpt', 0)):
+            with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as home:
+                stage = build.stage_skill(self.data[target], tmp)
+                script = Path(home) / '.claude/skills/gpt-image/scripts/gpt_image.py'
+                script.parent.mkdir(parents=True)
+                script.write_text('')
+                env = {k: v for k, v in os.environ.items() if k != 'GPT_IMAGE_SCRIPT'} | {'HOME': home}
+                result = subprocess.run([sys.executable, '-c', code], cwd=stage / 'scripts', env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                found = [c for c in json.loads(result.stdout) if c.startswith(home)]
+                self.assertEqual(len(found), expected, target)
+
+    def test_stage_dir_leaves_the_committed_archive_alone(self):
+        archive = ROOT / build.OUTPUTS['chatgpt']
+        before = archive.stat().st_mtime_ns
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([sys.executable, str(ROOT / 'build-zip.py'), '--target', 'chatgpt', '--stage-dir', tmp],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((Path(tmp) / 'pose-doll/SKILL.md').is_file())
+        self.assertEqual(archive.stat().st_mtime_ns, before)
 
     def test_stage_matches_zip_and_can_be_refreshed(self):
         with tempfile.TemporaryDirectory() as tmp:

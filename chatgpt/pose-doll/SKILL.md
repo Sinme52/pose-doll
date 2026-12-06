@@ -59,7 +59,7 @@ python3 "$SKILL/scripts/chatgpt_request.py" \
 
 ## アニメーションのコマを作る
 
-1. 先に人形のコマ一式を `--export` で作る。このオプションはAPIを呼ばない。`--export` または `--dry-run` を省略した `frames.py` は旧API経路を呼ぶので、内蔵ツールのワークフローでは省略しない。
+1. 先に人形のコマ一式を `--export` で作る。このオプションはAPIを呼ばない。`--export` または `--dry-run` を省略した `frames.py` は外部APIの経路になり、`GPT_IMAGE_SCRIPT` が未設定ならエラーで止まる。内蔵ツールのワークフローでは省略しない。
 
 ```bash
 python3 "$SKILL/scripts/frames.py" --character '/absolute/path/hero-{view}.png' \

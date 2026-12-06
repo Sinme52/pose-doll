@@ -81,9 +81,19 @@ SKILL_NAMES = ('gpt-image', 'gpt-image-2-5')
 FALLBACK_MODEL = 'gpt-image-2.5-sunburst'  # only for old skills without 'edit' that also lack DEFAULT_MODEL
 
 
+# present only in the ChatGPT / Codex package, which generates with the built-in image tool
+NATIVE_MARKER = Path(__file__).resolve().parents[1] / 'agents' / 'openai.yaml'
+
+
 def skill_script_candidates():
-    """Every gpt_image.py found, in the order they are tried (GPT_IMAGE_SCRIPT first)."""
+    """Every gpt_image.py found, in the order they are tried (GPT_IMAGE_SCRIPT first).
+
+    The ChatGPT / Codex package only takes GPT_IMAGE_SCRIPT: it must not find a gpt-image skill
+    installed for another assistant and call a paid API because --export was left out.
+    """
     paths = [os.environ['GPT_IMAGE_SCRIPT']] if os.environ.get('GPT_IMAGE_SCRIPT') else []
+    if NATIVE_MARKER.is_file():
+        return paths
     for name in SKILL_NAMES:
         rel = f'{name}/scripts/gpt_image.py'
         paths += glob.glob(str(Path(__file__).resolve().parents[2] / rel))  # installed next to this skill
@@ -96,6 +106,9 @@ def skill_script_candidates():
 def skill_script():
     """Path of the image skill's scripts/gpt_image.py (GPT_IMAGE_SCRIPT overrides the search)."""
     paths = skill_script_candidates()
+    if not paths and NATIVE_MARKER.is_file():
+        sys.exit('this package generates with the built-in image tool and does not look for a gpt-image skill: '
+                 'use --export (or --dry-run), or set GPT_IMAGE_SCRIPT=/path/to/gpt_image.py to call an external API on purpose')
     if not paths:
         sys.exit('gpt-image skill script not found; set GPT_IMAGE_SCRIPT=/path/to/gpt_image.py '
                  '(or use --export to make pose packs for other image generators)')

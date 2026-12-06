@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import frames  # noqa: E402
@@ -213,6 +214,18 @@ class SkillDiscovery(unittest.TestCase):
 
     def test_falls_back_to_gpt_image_2_5(self):
         self.assertEqual(self._find(['gpt-image-2-5']), ['gpt-image-2-5'])
+
+    def test_native_package_only_takes_the_env_override(self):
+        with tempfile.TemporaryDirectory() as d:
+            marker = Path(d) / 'openai.yaml'
+            marker.write_text('')
+            with mock.patch.object(p2i, 'NATIVE_MARKER', marker):
+                self.assertEqual(self._find(['gpt-image-2-5', 'gpt-image']), [])
+                with mock.patch.dict(os.environ, {'GPT_IMAGE_SCRIPT': '/x/gpt-image/scripts/gpt_image.py'}):
+                    self.assertEqual(p2i.skill_script_candidates(), ['/x/gpt-image/scripts/gpt_image.py'])
+                with mock.patch.dict(os.environ), self.assertRaisesRegex(SystemExit, 'built-in image tool'):
+                    os.environ.pop('GPT_IMAGE_SCRIPT', None)
+                    p2i.skill_script()
 
     def test_env_override_comes_first(self):
         old = os.environ.get('GPT_IMAGE_SCRIPT')

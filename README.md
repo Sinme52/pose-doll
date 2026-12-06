@@ -1,5 +1,35 @@
 # pose-doll
 
+English | [日本語](README.ja.md)
+
+A skill for putting a humanoid character into the exact pose you want. The gpt-image integration and installation instructions below describe the Claude variant; for ChatGPT / Codex, see [Claude / ChatGPT / Codex variants](#claude--chatgpt--codex-variants).
+
+You pose a 3D doll with JSON (or in the GUI editor) and render it as a pose reference image.
+That image goes to image generation together with your character image (the `edit` command of the [gpt-image skill](https://github.com/Sinme52/gpt-image)), and you get "this character in this pose".
+Describing a pose in words alone often mixes up left and right or where the hands and feet go, so the pose is given as a doll image instead.
+
+![Character image, doll, and result](docs/example-akane.jpg)
+
+## Features
+
+- **Render the pose doll**: set joint angles in JSON and render a PNG with headless Chromium.
+  - It also outputs a pose description (in English) written in terms of the picture's left and right, ready to use as a prompt.
+- **Generate the character image**: calls the `edit` command of the gpt-image skill with the character image and the doll image.
+  - It also works where only the older gpt-image-2-5 skill is installed.
+  - Each result comes with a check image that shows the character, the doll, and the result side by side.
+- **Animation frame sets** (`frames.py`):
+  - Makes every pose × direction combination in one go.
+  - Keeps the scale fixed, and lets you check the frames as a GIF in playback order and as a comparison sheet.
+  - Lets you choose which candidate to keep.
+- **Export for other image generators** (`--export`):
+  - Writes an OpenPose image and joint JSON (for ControlNet), a depth image, a mask, and the prompt text.
+  - Works without the gpt-image skill.
+- **GUI editor**: click a body part and move it with the sliders.
+  - Give a pose a name with "Save to project", and you can ask Claude for that pose by name.
+- **Props**: guns (10 kinds), swords (one-handed, two-handed, katana, dagger, axe), shields (5 kinds), staff and spear.
+- **Make a pose from a photo** (optional, `photo2pose.py`, MediaPipe)
+- **Use a 3D model of the character itself** (optional, a GLB rigged with Meshy)
+
 ## Claude / ChatGPT / Codex variants
 
 Rendering, the editor, pose presets, and bundled three.js have **one source of truth: `pose-doll/scripts/`**.
@@ -38,36 +68,6 @@ python3 build-zip.py --target all --check
 ```
 
 The default build still targets Claude. Native request-preparation and review helpers are maintained in the shared source folder but included only in the ChatGPT distribution.
-
-English | [日本語](README.ja.md)
-
-A skill for putting a humanoid character into the exact pose you want. The gpt-image integration and installation instructions below describe the Claude variant; use the section above for ChatGPT.
-
-You pose a 3D doll with JSON (or in the GUI editor) and render it as a pose reference image.
-That image goes to image generation together with your character image (the `edit` command of the [gpt-image skill](https://github.com/Sinme52/gpt-image)), and you get "this character in this pose".
-Describing a pose in words alone often mixes up left and right or where the hands and feet go, so the pose is given as a doll image instead.
-
-![Character image, doll, and result](docs/example-akane.jpg)
-
-## Features
-
-- **Render the pose doll**: set joint angles in JSON and render a PNG with headless Chromium.
-  - It also outputs a pose description (in English) written in terms of the picture's left and right, ready to use as a prompt.
-- **Generate the character image**: calls the `edit` command of the gpt-image skill with the character image and the doll image.
-  - It also works where only the older gpt-image-2-5 skill is installed.
-  - Each result comes with a check image that shows the character, the doll, and the result side by side.
-- **Animation frame sets** (`frames.py`):
-  - Makes every pose × direction combination in one go.
-  - Keeps the scale fixed, and lets you check the frames as a GIF in playback order and as a comparison sheet.
-  - Lets you choose which candidate to keep.
-- **Export for other image generators** (`--export`):
-  - Writes an OpenPose image and joint JSON (for ControlNet), a depth image, a mask, and the prompt text.
-  - Works without the gpt-image skill.
-- **GUI editor**: click a body part and move it with the sliders.
-  - Give a pose a name with "Save to project", and you can ask Claude for that pose by name.
-- **Props**: guns (10 kinds), swords (one-handed, two-handed, katana, dagger, axe), shields (5 kinds), staff and spear.
-- **Make a pose from a photo** (optional, `photo2pose.py`, MediaPipe)
-- **Use a 3D model of the character itself** (optional, a GLB rigged with Meshy)
 
 ## Install
 
