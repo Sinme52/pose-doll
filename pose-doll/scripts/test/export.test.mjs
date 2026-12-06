@@ -3,13 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { createDoll, applyPose, frameCamera } from '../src/doll.js';
 import { describePose } from '../src/describe.js';
 import { openposeKeypoints, openposeJson, COCO_NAMES, LIMBS } from '../src/openpose.js';
 import { genericPrompts, promptFile } from '../src/prompts.js';
 
-const POSES = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'poses');
+const POSES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'poses');
 const load = (n) => JSON.parse(fs.readFileSync(path.join(POSES, `${n}.json`), 'utf8'));
 const doll = createDoll({ headsTall: 7.5 });
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);

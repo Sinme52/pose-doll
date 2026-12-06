@@ -22,3 +22,5 @@ jobs:
       - name: npm test
         working-directory: pose-doll/scripts
         run: npm test
+      - name: Standalone packaging tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'

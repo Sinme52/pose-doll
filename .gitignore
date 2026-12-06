@@ -6,6 +6,8 @@ __pycache__/
 *.zip
 # the skill package is tracked (built by build-zip.py)
 !/pose-doll.zip
+!/pose-doll-chatgpt.zip
+/build/
 .env
 .DS_Store
 # only the vendored three.js subset is tracked under node_modules

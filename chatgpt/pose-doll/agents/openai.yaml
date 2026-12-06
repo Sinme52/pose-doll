@@ -1,0 +1,4 @@
+interface:
+  display_name: "ポーズ人形"
+  short_description: "3D人形でポーズを指定し、ChatGPTでキャラ画像と歩行コマを作る"
+  default_prompt: "$pose-doll を使って、このキャラクターの歩行ポーズとアニメーションのコマを作ってください。"

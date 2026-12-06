@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { createDoll, applyPose, normalizePose, mirrorPose, worldPoint, frameCamera, PROP_TYPES, propDef, registerProps } from '../src/doll.js';
 import { buildProps, dollHand, propShape } from '../src/props.js';
 import { describePose } from '../src/describe.js';
 
-const POSES = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'poses');
+const POSES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'poses');
 const load = (n) => JSON.parse(fs.readFileSync(path.join(POSES, `${n}.json`), 'utf8'));
 const doll = createDoll({ headsTall: 7.5 });
 const deg = (r) => THREE.MathUtils.radToDeg(r);

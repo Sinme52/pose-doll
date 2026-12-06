@@ -26,6 +26,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startServer } from './server.mjs';
+import { isMain } from './src/cli.js';
 import { mirrorPose, swapIntent, VIEWS } from './src/doll.js';
 import { pictureMirrorLegs } from './src/picture-mirror.js';
 import { genericPrompts, promptFile } from './src/prompts.js';
@@ -151,7 +152,7 @@ export async function renderPoses(items, o = {}) {
   return results;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const o = parseArgs(process.argv.slice(2));
   if (o.help || !o.inputs.length) {
     console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 14).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));

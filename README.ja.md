@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語
 
-人型キャラクタに狙ったポーズを取らせるための Claude スキルです。
+人型キャラクタに狙ったポーズを取らせるためのスキルです。以下の外部gpt-image連携と導入手順はClaude版について説明します。ChatGPT / Codex版は「[Claude / ChatGPT / Codex向け](#claude--chatgpt--codex向け)」を見てください。
 
 3D のポーズ人形を JSON（または GUI のエディタ）で動かして、ポーズ参照画像を描きます。
 その画像をキャラ画像と一緒に画像生成（gpt-image スキルの edit）へ渡し、「このキャラでこのポーズ」の画像を作ります。
@@ -29,6 +29,46 @@
 - **持ち物**：銃（10種）、剣（片手・両手・刀・短剣・斧）、盾（5種）、杖・槍を持たせられます。
 - **写真からポーズを作る**（任意、`photo2pose.py`、MediaPipe）
 - **キャラ本人の3Dモデルを使う**（任意、Meshy でリギングした GLB）
+
+## Claude / ChatGPT / Codex向け
+
+描画・GUI・ポーズ定義・three.jsは **`pose-doll/scripts/` の1か所**で管理します。
+Claude版とChatGPT版は、それぞれの手順書を共通コードと組み合わせて配布します。
+
+| 用途 | 管理する手順・設定 | 配布物 |
+|---|---|---|
+| Claude | `pose-doll/SKILL.md` | `pose-doll.zip` |
+| ChatGPT / Codex | `chatgpt/pose-doll/` 内の手順書・参照資料・表示設定 | `pose-doll-chatgpt.zip` |
+
+ChatGPT版は人形の描画後に**内蔵画像生成**を使います。標準の手順では外部のgpt-imageスキルやAPIキーは不要です。
+描画にはNode.js 20以上、Playwright、Chromiumが必要です。複数コマとGIFにはPython 3.9以上とPillowが必要です。
+実行可能な機能はChatGPTの利用環境によります。内蔵画像生成が利用できない場合は、参照素材の書き出しまで対応します。
+
+### ChatGPT版の組み立て・導入
+
+`chatgpt/pose-doll/` は専用メタデータのソースです。**このフォルダーだけをコピーせず、ZIPまたは組み立て済みフォルダーを導入してください。**
+リポジトリのルートで次を実行します。
+
+```bash
+python3 build-zip.py --target chatgpt --stage-dir build/chatgpt
+python3 chatgpt/validate.py --skill-dir build/chatgpt/pose-doll --standalone
+```
+
+- ChatGPTでスキルの作成・インポートが使える環境では、生成された `build/chatgpt/pose-doll/` を渡して登録を依頼します。登録方法は利用環境に従ってください。
+- Codexのプロジェクト用には `build/chatgpt/pose-doll/` を `.agents/skills/pose-doll/` にコピーします。
+- `pose-doll-chatgpt.zip` を展開しても同じ構成になります。どちらのZIPも、`pose-doll/` 内に実行コードとthree.js、ライセンスを含み、リポジトリへの参照やシンボリックリンクを必要としません。
+- `build/` は生成物なのでGitでは管理しません。同じ組み立て先を更新するときは、生成後のファイルが編集されていないことを確認します。編集済みの場合は新しい `--stage-dir` を指定してください。
+
+### 共通コードの検証と配布
+
+```bash
+npm test --prefix pose-doll/scripts
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 build-zip.py --target all
+python3 build-zip.py --target all --check
+```
+
+引数なしの `build-zip.py` は従来どおりClaude版を生成します。ChatGPT専用の入力準備・GIF確認処理も共通ソース側で管理し、ChatGPTの配布物にだけ含めます。
 
 ## インストール
 
@@ -90,11 +130,11 @@ cd pose-doll/scripts && npm test   # Node のテストと Python のテスト
 `pose-doll/` の中を変えたら、スキルの zip を作り直して、変更と一緒にコミットします。
 
 ```bash
-python3 build-zip.py          # pose-doll.zip を作る（テストとキャッシュは除く。同じファイルなら同じ zip になる）
-python3 build-zip.py --check  # pose-doll.zip が古ければ失敗する
+python3 build-zip.py --target all          # 両版のZIPを作る（テストとキャッシュは除く）
+python3 build-zip.py --target all --check  # どちらかのZIPが古ければ失敗する
 ```
 
-GitHub Actions が、push と pull request のたびに `npm test`（`.github/workflows/tests.yml`）と `--check`（`.github/workflows/zip-check.yml`）を実行します。
+GitHub Actions が、共通コードと配布構成のテスト、ZIPの整合性検証、リポジトリ外へ組み立てたClaude版・ChatGPT版それぞれの実描画を実行します。
 
 ## ライセンス
 
