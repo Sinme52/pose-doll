@@ -7,6 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './src/cli.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.glb': 'model/gltf-binary', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
@@ -53,7 +54,7 @@ export function startServer(port = 0, extra = {}, saveDir = process.env.POSE_DOL
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
   const port = Number(arg('port', process.env.PORT || 5178));
   const saveDir = path.resolve(arg('save-dir', process.env.POSE_DOLL_POSES || path.join(process.cwd(), 'pose-doll-poses')));

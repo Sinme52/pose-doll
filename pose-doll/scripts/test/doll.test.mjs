@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { createDoll, applyPose, normalizePose, mirrorPose, worldPoint, frameCamera, JOINT_DEFS } from '../src/doll.js';
 import { describePose } from '../src/describe.js';
 
-const POSES = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'poses');
+const POSES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'poses');
 const doll = createDoll();
 const pt = (n) => worldPoint(doll, n);
 const near = (a, b, eps = 0.05) => Math.abs(a - b) < eps;

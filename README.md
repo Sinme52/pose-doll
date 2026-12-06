@@ -1,29 +1,47 @@
 # pose-doll
 
-## ChatGPT / Codex variant
+## Claude / ChatGPT / Codex variants
 
-The ChatGPT skill is in [`chatgpt/pose-doll/`](chatgpt/pose-doll/); the original Claude skill remains in `pose-doll/`.
-The ChatGPT workflow renders pose references, then uses the **native ChatGPT / Codex image-generation tool**. No external gpt-image skill or API key is required for this workflow.
+Rendering, the editor, pose presets, and bundled three.js have **one source of truth: `pose-doll/scripts/`**.
+Each distribution combines this runtime with its platform's instructions and metadata.
 
-- In a ChatGPT environment that supports skill creation/import, provide the `chatgpt/pose-doll/` folder and ask to register it, following that environment's supported installation flow.
-- For a Codex project, copy `chatgpt/pose-doll/` to `.agents/skills/pose-doll/`.
-- Rendering requires Node.js 20+, Playwright, and Chromium. Frame sets and GIF previews also require Python 3.9+ and Pillow. These capabilities are not available in every ChatGPT chat environment.
-- If native image generation is unavailable, pose references and ControlNet exports remain usable when rendering is supported. The skill does not automatically switch to a paid API.
+| Platform | Instructions and metadata | Distribution |
+|---|---|---|
+| Claude | `pose-doll/SKILL.md` | `pose-doll.zip` |
+| ChatGPT / Codex | `chatgpt/pose-doll/` | `pose-doll-chatgpt.zip` |
 
-From the repository root:
+The ChatGPT workflow uses **native image generation**, without an external gpt-image skill or API key.
+Rendering requires Node.js 20+, Playwright, and Chromium. Frame sets and GIF previews also require Python 3.9+ and Pillow.
+Available execution and image-generation tools depend on the ChatGPT environment; export pose references when generation is unavailable.
+
+### Assemble and install the ChatGPT variant
+
+`chatgpt/pose-doll/` contains metadata sources only. **Install an assembled folder or ZIP, not that source folder.** From the repository root:
 
 ```bash
-python3 chatgpt/validate.py
-npm test --prefix chatgpt/pose-doll/scripts
-python3 build-zip.py --target chatgpt
-python3 build-zip.py --target chatgpt --check
+python3 build-zip.py --target chatgpt --stage-dir build/chatgpt
+python3 chatgpt/validate.py --skill-dir build/chatgpt/pose-doll --standalone
 ```
 
-The ChatGPT build produces `pose-doll-chatgpt.zip`, with the self-contained skill under `pose-doll/`, including UI metadata, references, scripts, bundled three.js, and license notices. The default ZIP build still targets the Claude skill. See each variant's `SKILL.md` for its workflow.
+- For ChatGPT environments supporting skill creation/import, provide `build/chatgpt/pose-doll/` and follow the supported registration flow.
+- For a Codex project, copy `build/chatgpt/pose-doll/` into `.agents/skills/pose-doll/`.
+- Extracting `pose-doll-chatgpt.zip` produces the same self-contained `pose-doll/` folder. Both distributions include regular runtime files, three.js and licenses, without repository dependencies or symlinks.
+- `build/` is ignored by Git. Reusing a stage is supported while its generated files are unedited; choose a fresh `--stage-dir` to preserve edits.
+
+### Test and package the shared implementation
+
+```bash
+npm test --prefix pose-doll/scripts
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 build-zip.py --target all
+python3 build-zip.py --target all --check
+```
+
+The default build still targets Claude. Native request-preparation and review helpers are maintained in the shared source folder but included only in the ChatGPT distribution.
 
 English | [日本語](README.ja.md)
 
-A Claude skill for putting a humanoid character into the exact pose you want.
+A skill for putting a humanoid character into the exact pose you want. The gpt-image integration and installation instructions below describe the Claude variant; use the section above for ChatGPT.
 
 You pose a 3D doll with JSON (or in the GUI editor) and render it as a pose reference image.
 That image goes to image generation together with your character image (the `edit` command of the [gpt-image skill](https://github.com/Sinme52/gpt-image)), and you get "this character in this pose".
@@ -111,11 +129,11 @@ cd pose-doll/scripts && npm test   # Node and Python tests
 After changing anything under `pose-doll/`, rebuild the skill zip and commit it with the change:
 
 ```bash
-python3 build-zip.py          # writes pose-doll.zip (no tests or caches; same bytes for the same files)
-python3 build-zip.py --check  # fails if pose-doll.zip is out of date
+python3 build-zip.py --target all          # writes both standalone ZIPs (no tests or caches)
+python3 build-zip.py --target all --check  # fails if either ZIP is out of date
 ```
 
-GitHub Actions runs `npm test` (`.github/workflows/tests.yml`) and the `--check` (`.github/workflows/zip-check.yml`) on every push and pull request.
+GitHub Actions tests the shared runtime and packaging, checks both ZIPs, and renders each assembled distribution outside the repository on every push and pull request.
 
 ## License
 

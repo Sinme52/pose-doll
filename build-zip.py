@@ -1,82 +1,157 @@
 #!/usr/bin/env python3
-"""Build pose-doll.zip, the skill package to upload or unzip into a skills folder.
+"""Build standalone Claude/ChatGPT skills from one shared runtime.
 
-  python3 build-zip.py          # (re)build pose-doll.zip
-  python3 build-zip.py --check  # exit 1 if pose-doll.zip is missing or out of date
-  python3 build-zip.py --target chatgpt  # build pose-doll-chatgpt.zip from chatgpt/pose-doll/
+  python3 build-zip.py                         # pose-doll.zip (Claude)
+  python3 build-zip.py --target chatgpt        # pose-doll-chatgpt.zip
+  python3 build-zip.py --target all --check    # verify both committed archives
+  python3 build-zip.py --target chatgpt --stage-dir build/chatgpt
 
-The zip holds the pose-doll/ folder (SKILL.md, LICENSE, scripts/) without tests and caches.
-It is reproducible: entries are sorted and carry a fixed date, so rebuilding unchanged
-files gives the same bytes and no git diff. Rebuild and commit it whenever pose-doll/ changes.
---check compares the entries (names and uncompressed contents), not the compressed bytes,
-which can differ between zlib builds (as on CI runners).
+The Claude skill and shared runtime live in pose-doll/. ChatGPT metadata lives
+in chatgpt/pose-doll/. Each archive and staged folder contains a full pose-doll/
+skill with regular files; neither depends on the repository after extraction.
 """
 import argparse
+import hashlib
 import io
+import json
+import shutil
 import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SKILL = ROOT / 'pose-doll'
-OUT = ROOT / 'pose-doll.zip'
 FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 SKIP_DIRS = {'test', '__pycache__', 'pose-doll-out', 'pose-doll-poses'}
 SKIP_NAMES = {'.DS_Store', 'package-lock.json'}
+CHATGPT_HELPERS = {'scripts/chatgpt_request.py', 'scripts/review_frames.py'}
+OUTPUTS = {'claude': 'pose-doll.zip', 'chatgpt': 'pose-doll-chatgpt.zip'}
 
 
-def skill_files(skill=SKILL):
-    files = []
-    for p in sorted(skill.rglob('*')):
-        rel = p.relative_to(skill)
-        if not p.is_file() or SKIP_DIRS.intersection(rel.parts[:-1]) or p.name in SKIP_NAMES or p.suffix == '.pyc':
+def source_files(directory):
+    for path in sorted(directory.rglob('*')):
+        rel = path.relative_to(directory)
+        if SKIP_DIRS.intersection(rel.parts[:-1]) or path.name in SKIP_NAMES or path.suffix == '.pyc':
             continue
-        # under scripts/node_modules only the bundled three.js subset belongs to the skill
         if rel.parts[:2] == ('scripts', 'node_modules') and (len(rel.parts) < 4 or rel.parts[2] != 'three'):
             continue
-        files.append(p)
-    return files
+        if path.is_symlink():
+            raise ValueError(f'skill sources must be regular files: {path}')
+        if path.is_file():
+            yield rel.as_posix(), path
 
 
-def build_bytes(skill=SKILL):
+def skill_files(target='claude', root=ROOT):
+    if target not in OUTPUTS:
+        raise ValueError(f'unknown target: {target}')
+    common = Path(root) / 'pose-doll'
+    metadata = Path(root) / 'chatgpt' / 'pose-doll'
+    if (metadata / 'scripts').exists():
+        raise ValueError('keep runtime sources only in pose-doll/scripts; remove the ChatGPT copy')
+    common_files = dict(source_files(common))
+    if target == 'claude':
+        files = {name: path for name, path in common_files.items() if name not in CHATGPT_HELPERS}
+    else:
+        files = {name: path for name, path in common_files.items() if name.startswith('scripts/') or name == 'LICENSE'}
+        for name, path in source_files(metadata):
+            if name in files:
+                raise ValueError(f'ChatGPT metadata duplicates shared content: {name}')
+            files[name] = path
+    required = {'SKILL.md', 'LICENSE', 'scripts/render.mjs', 'scripts/frames.py',
+                'scripts/pose2image.py', 'scripts/src/cli.js', 'scripts/node_modules/three/build/three.module.js',
+                'scripts/node_modules/three/LICENSE', 'scripts/poses/stand.json'}
+    if target == 'chatgpt':
+        required |= CHATGPT_HELPERS | {'agents/openai.yaml', 'references/pose-format.md', 'references/advanced.md'}
+    missing = sorted(required - files.keys())
+    if missing:
+        raise ValueError(f'incomplete {target} skill: missing {", ".join(missing)}')
+    return dict(sorted(files.items()))
+
+
+def build_bytes(target='claude', root=ROOT):
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for p in skill_files(skill):
-            info = zipfile.ZipInfo(('pose-doll' / p.relative_to(skill)).as_posix(), FIXED_DATE)
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name, path in skill_files(target, root).items():
+            info = zipfile.ZipInfo(f'pose-doll/{name}', FIXED_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16  # same on every OS (scripts are run with python3 / node)
-            # text files are stored with LF line endings even when checked out with CRLF (Windows)
-            data = p.read_bytes()
-            if p.suffix in {'.md', '.py', '.mjs', '.js', '.json', '.html', '.txt', '.yaml', '.yml'} or p.name == 'LICENSE':
+            info.external_attr = 0o644 << 16
+            data = path.read_bytes()
+            if path.suffix in {'.md', '.py', '.mjs', '.js', '.json', '.html', '.txt', '.yaml', '.yml'} or path.name == 'LICENSE':
                 data = data.replace(b'\r\n', b'\n')
-            z.writestr(info, data, compresslevel=9)
+            archive.writestr(info, data, compresslevel=9)
     return buf.getvalue()
 
 
 def entries(data):
-    """[(name, uncompressed bytes)] of a zip, for comparing two builds independently of the compressor."""
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        return [(i.filename, z.read(i)) for i in z.infolist()]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return [(item.filename, archive.read(item)) for item in archive.infolist()]
+
+
+def stage_skill(data, directory, root=ROOT):
+    """Write an isolated skill; refresh only a previously generated, unedited stage."""
+    directory = Path(directory).expanduser().resolve()
+    destination = directory / 'pose-doll'
+    for source in (Path(root) / 'pose-doll', Path(root) / 'chatgpt' / 'pose-doll', Path(root) / '.git'):
+        source = source.resolve()
+        if destination == source or destination in source.parents or source in destination.parents:
+            raise ValueError('stage directory must be outside the skill sources and Git metadata')
+    marker = directory / '.pose-doll-stage.json'
+    if destination.is_symlink() or marker.is_symlink():
+        raise ValueError('stage paths must not be symlinks')
+    if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
+        if not marker.is_file():
+            raise ValueError('refusing to overwrite a nonempty folder that was not generated by this builder')
+        old = json.loads(marker.read_text(encoding='utf-8'))
+        actual = {}
+        for path in destination.rglob('*'):
+            if path.is_symlink():
+                raise ValueError('refusing to overwrite a stage containing symlinks')
+            if path.is_file():
+                actual[path.relative_to(destination).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        if old.get('destination') != str(destination) or actual != old.get('files'):
+            raise ValueError('staged files have changed; choose a new --stage-dir to preserve them')
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    hashes = {}
+    for name, content in entries(data):
+        rel = Path(name)
+        if rel.parts[0] != 'pose-doll' or '..' in rel.parts or rel.is_absolute():
+            raise ValueError(f'invalid package member: {name}')
+        path = destination.joinpath(*rel.parts[1:])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        hashes[path.relative_to(destination).as_posix()] = hashlib.sha256(content).hexdigest()
+    marker.write_text(json.dumps({'destination': str(destination), 'files': hashes}, indent=2) + '\n', encoding='utf-8')
+    return destination
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('--check', action='store_true', help='only check that pose-doll.zip is up to date')
-    ap.add_argument('--target', choices=('claude', 'chatgpt'), default='claude', help='skill variant (default: claude)')
-    args = ap.parse_args()
-    skill = ROOT / 'chatgpt' / 'pose-doll' if args.target == 'chatgpt' else SKILL
-    out = ROOT / 'pose-doll-chatgpt.zip' if args.target == 'chatgpt' else OUT
-    data = build_bytes(skill)
-    if args.check:
-        if out.exists() and entries(out.read_bytes()) == entries(data):
-            print(f'{out.relative_to(ROOT)} is up to date')
-            return
-        print(f'{out.relative_to(ROOT)} is out of date: run python3 build-zip.py --target {args.target} and commit it', file=sys.stderr)
-        sys.exit(1)
-    out.write_bytes(data)
-    with zipfile.ZipFile(out) as z:
-        n = len(z.namelist())
-    print(f'wrote {out.relative_to(ROOT)} ({n} files, {len(data) // 1024} KB)')
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--target', choices=('claude', 'chatgpt', 'all'), default='claude')
+    parser.add_argument('--check', action='store_true', help='verify archive entries without rewriting them')
+    parser.add_argument('--stage-dir', help='also assemble pose-doll/ under this output directory')
+    args = parser.parse_args()
+    if args.stage_dir and (args.check or args.target == 'all'):
+        parser.error('--stage-dir requires one target and cannot be combined with --check')
+    try:
+        outdated = []
+        targets = tuple(OUTPUTS) if args.target == 'all' else (args.target,)
+        for target in targets:
+            data = build_bytes(target)
+            out = ROOT / OUTPUTS[target]
+            if args.check:
+                if not out.exists() or entries(out.read_bytes()) != entries(data):
+                    outdated.append(out.name)
+                else:
+                    print(f'{out.name} is up to date')
+            else:
+                if args.stage_dir:
+                    print(f'assembled {stage_skill(data, args.stage_dir)}')
+                out.write_bytes(data)
+                print(f'wrote {out.name} ({len(entries(data))} files, {len(data) // 1024} KB)')
+        if outdated:
+            parser.exit(1, f'{", ".join(outdated)} out of date: run python3 build-zip.py --target all\n')
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+        parser.exit(1, f'{exc}\n')
 
 
 if __name__ == '__main__':

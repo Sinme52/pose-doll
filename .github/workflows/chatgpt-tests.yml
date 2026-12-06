@@ -1,4 +1,4 @@
-name: ChatGPT skill
+name: Skill distributions
 
 on:
   push:
@@ -7,6 +7,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [claude, chatgpt]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -17,23 +20,31 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pillow pyyaml
       - name: Validate skill metadata and reference links
+        if: matrix.target == 'chatgpt'
         run: python3 chatgpt/validate.py
-      - name: Test ChatGPT skill
-        working-directory: chatgpt/pose-doll/scripts
-        run: npm test
-      - name: Check ChatGPT package
-        run: python3 build-zip.py --target chatgpt --check
+      - name: Check committed package
+        run: python3 build-zip.py --target ${{ matrix.target }} --check
+      - name: Assemble a standalone skill
+        run: python3 build-zip.py --target ${{ matrix.target }} --stage-dir "$RUNNER_TEMP/package"
+      - name: Validate assembled ChatGPT skill
+        if: matrix.target == 'chatgpt'
+        run: python3 chatgpt/validate.py --skill-dir "$RUNNER_TEMP/package/pose-doll" --standalone
       - name: Install isolated rendering dependencies
         run: |
           npm install --prefix "$RUNNER_TEMP/pose-doll-playwright" playwright
           npx --prefix "$RUNNER_TEMP/pose-doll-playwright" playwright install --with-deps chromium
       - name: Render and export without image APIs
+        working-directory: ${{ runner.temp }}
         env:
+          SKILL: ${{ runner.temp }}/package/pose-doll
+          TARGET: ${{ matrix.target }}
           POSE_DOLL_PLAYWRIGHT: ${{ runner.temp }}/pose-doll-playwright
           POSE_DOLL_OUT: ${{ runner.temp }}/pose-doll-smoke
         run: |
-          node chatgpt/pose-doll/scripts/render.mjs stand --heads 5 --out "$POSE_DOLL_OUT/character.png"
-          node chatgpt/pose-doll/scripts/render.mjs run --heads 5 --export --out "$POSE_DOLL_OUT/run.png"
-          python3 chatgpt/pose-doll/scripts/chatgpt_request.py --character "$POSE_DOLL_OUT/character.png" --sidecar "$POSE_DOLL_OUT/run.json"
-          python3 chatgpt/pose-doll/scripts/frames.py --character "$POSE_DOLL_OUT/character.png" --frames walk-sword-shield-a,sword-shield-ready,walk-sword-shield-b --views dl,ul --heads 5 --export --name smoke
-          python3 chatgpt/pose-doll/scripts/review_frames.py --images "$POSE_DOLL_OUT/character.png" "$POSE_DOLL_OUT/run.png" --out-dir "$POSE_DOLL_OUT/review"
+          node "$SKILL/scripts/render.mjs" stand --heads 5 --out "$POSE_DOLL_OUT/character.png"
+          node "$SKILL/scripts/render.mjs" run --heads 5 --export --out "$POSE_DOLL_OUT/run.png"
+          python3 "$SKILL/scripts/frames.py" --character "$POSE_DOLL_OUT/character.png" --frames walk-sword-shield-a,sword-shield-ready,walk-sword-shield-b --views dl,ul --heads 5 --export --name smoke
+          if [ "$TARGET" = chatgpt ]; then
+            python3 "$SKILL/scripts/chatgpt_request.py" --character "$POSE_DOLL_OUT/character.png" --sidecar "$POSE_DOLL_OUT/run.json"
+            python3 "$SKILL/scripts/review_frames.py" --images "$POSE_DOLL_OUT/character.png" "$POSE_DOLL_OUT/run.png" --out-dir "$POSE_DOLL_OUT/review"
+          fi

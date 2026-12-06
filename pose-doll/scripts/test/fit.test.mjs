@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { createDoll, applyPose, worldPoint } from '../src/doll.js';
 import { fitPose, MP, landmarksToBody } from '../src/fit.js';
 
-const POSES = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'poses');
+const POSES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'poses');
 const load = (n) => JSON.parse(fs.readFileSync(path.join(POSES, `${n}.json`), 'utf8'));
 
 // landmarks of a posed doll, as MediaPipe would report them (y down, z away from the camera), turned by `yaw`
